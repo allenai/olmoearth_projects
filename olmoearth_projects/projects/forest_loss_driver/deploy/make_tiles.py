@@ -6,11 +6,40 @@ import os
 import subprocess  # nosec
 import tempfile
 
+import shapely
 import tqdm
 from rslearn.utils.mp import star_imap_unordered
 from upath import UPath
 
 from olmoearth_projects.utils.fs import copy_file
+
+# Size of a GLAD pixel in degrees. Event polygons are extracted from the GLAD tiles,
+# which are in WGS84 at this resolution, so the event GeoJSONs (also WGS84) can be
+# simplified in units of GLAD pixels.
+GLAD_PIXEL_DEGREES = 1e-4
+
+
+def simplify_for_tiles(geometry: dict) -> dict:
+    """Simplify an event polygon (GeoJSON geometry in WGS84) for the web app tiles.
+
+    The tolerance is 5% of min(height, width) of the polygon, capped at 3 GLAD
+    pixels, and small polygons (tolerance under 1 pixel) are kept as is. This way we
+    preserve very small events exactly, while greatly simplifying large events.
+
+    Args:
+        geometry: the GeoJSON geometry dict.
+
+    Returns:
+        the simplified GeoJSON geometry dict.
+    """
+    shp = shapely.geometry.shape(geometry)
+    min_side = min(shp.bounds[2] - shp.bounds[0], shp.bounds[3] - shp.bounds[1])
+    tolerance = min(min_side / 20, 3 * GLAD_PIXEL_DEGREES)
+    # Allow for floating point error in degrees, e.g. a 20-pixel side should give a
+    # tolerance of exactly 1 pixel.
+    if tolerance < GLAD_PIXEL_DEGREES * (1 - 1e-6):
+        return geometry
+    return shapely.geometry.mapping(shapely.simplify(shp, tolerance=tolerance))
 
 
 def make_tiles(workers: int, in_fname: str, gcs_ds_root: str) -> None:
@@ -26,14 +55,17 @@ def make_tiles(workers: int, in_fname: str, gcs_ds_root: str) -> None:
     # Add a tippecanoe dict to the GeoJSON features that tells tippecanoe to put the
     # forest loss events for each driver category into a separate layer.
     # Here we also remove properties we don't need in the tiles (we keep
-    # monoculture_category since the web app styles the monoculture predictions
-    # layer by it, but drop the monoculture_probs since they are only needed on the
-    # per-event GeoJSON files). And rename oe_start_time to date which is used for
-    # time filter in the web app.
+    # monoculture_category, set on events from before the hierarchy model, and
+    # driver_leaf since the web app styles its monoculture and driver leaf layers by
+    # them, but drop the probabilities and Level 1/2 nodes since they are only needed
+    # on the per-event GeoJSON files). And rename oe_start_time to date which is used
+    # for time filter in the web app. The polygons are also simplified here, since the
+    # event GeoJSONs keep the full (smoothed but not simplified) outline.
     with UPath(in_fname).open() as f:
         fc = json.load(f)
 
     for feat in fc["features"]:
+        feat["geometry"] = simplify_for_tiles(feat["geometry"])
         # Add tippecanoe dict, it goes on the Feature itself, not in the properties.
         # We need to add this dict so that's why we don't use GeojsonVectorFormat.
         feat["tippecanoe"] = {
@@ -47,6 +79,9 @@ def make_tiles(workers: int, in_fname: str, gcs_ds_root: str) -> None:
             "category",
             "probs",
             "monoculture_probs",
+            "driver_probs",
+            "driver_level1",
+            "driver_level2",
             "oe_start_time",
             "oe_end_time",
             "country",
