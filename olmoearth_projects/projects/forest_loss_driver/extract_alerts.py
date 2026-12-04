@@ -72,7 +72,7 @@ class ExtractAlertsArgs:
             over the whole window at once (original behavior, no upper date bound).
         workers: number of parallel worker processes to use for extracting events.
         smooth_polygons: if True (default), buffer each event polygon by 1 pixel
-            (rounded joins) and simplify it, which rounds off the blocky pixel edges.
+            (rounded joins), which rounds off the blocky pixel edges.
             If False, only apply a tiny 0.05-pixel buffer to fix geometry validity,
             preserving the raw pixel-edge outline.
     """
@@ -151,8 +151,8 @@ def process_shapes_into_events(
             countries will be returned, and the event properties will include a country
             field.
         min_area: minimum area constraint for each shape.
-        smooth_polygons: if True (default), buffer by 1 pixel (rounded joins) and
-            simplify each event polygon, rounding off the blocky pixel edges. If False,
+        smooth_polygons: if True (default), buffer each event polygon by 1 pixel
+            (rounded joins), rounding off the blocky pixel edges. If False,
             only apply a tiny 0.05-pixel buffer to fix validity, preserving the raw
             pixel-edge outline.
     """
@@ -211,19 +211,9 @@ def process_shapes_into_events(
         # (the default is 8).
         translated_shp = shapely.affinity.translate(shp, xoff=bounds[0], yoff=bounds[1])
         if smooth_polygons:
+            # The polygon is not simplified here: the event GeoJSONs keep the full
+            # outline, and only the web app tiles are simplified (see make_tiles.py).
             translated_shp = shapely.buffer(translated_shp, distance=1, quad_segs=4)
-            # Simplify the shape with a tolerance equal to 5% of it's min(height, width).
-            # This way we preserve very small events exactly, while greatly simplifying large events.
-            tolerance = min(
-                min(
-                    translated_shp.bounds[2] - translated_shp.bounds[0],
-                    translated_shp.bounds[3] - translated_shp.bounds[1],
-                )
-                / 20,
-                3,
-            )
-            if tolerance >= 1:
-                translated_shp = shapely.simplify(translated_shp, tolerance=tolerance)
         else:
             # No smoothing: apply only a tiny buffer to fix any geometry validity
             # issues, preserving the raw blocky pixel-edge outline. Use a mitre join so
