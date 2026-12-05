@@ -42,7 +42,19 @@ PROJECT_ID = (
 )
 # The forest loss driver model, which classifies the driver of each forest loss event
 # into the leaves of the label hierarchy (see olmoearth_run_data/forest_loss_driver/).
-MODEL_ID = "7606e593-ba70-48cb-b5f9-f032771a155f"
+MODEL_ID = "99f2fcf3-4fc3-4151-8a95-664d1a8d55d3"
+
+# The model inputs Sentinel-2 images up to the prediction time, which is oe_start_time
+# on the features we submit to Studio: eight weekly mosaics ending at the prediction
+# time (preceded by four 60-day mosaics). We set the prediction time to the end of the
+# eight weeks after the event, or, for recent events, to IMAGERY_LAG before now (Studio
+# rejects requests needing images from the future, and the most recent images may not
+# be available yet).
+POST_EVENT_DURATION = timedelta(days=56)
+IMAGERY_LAG = timedelta(days=1)
+# Events whose prediction time would be less than this after the event are skipped,
+# since the images would not include the event yet. They are predicted in the next run.
+MIN_POST_EVENT_DURATION = timedelta(days=1)
 
 # Timeout (seconds) for downloading prediction results.
 REQUEST_TIMEOUT = 30
@@ -132,6 +144,49 @@ def simplify_features_to_centroids(
     return simplified
 
 
+def get_prediction_time(event_time: datetime, now: datetime) -> datetime | None:
+    """Get the prediction time to use for a forest loss event.
+
+    Args:
+        event_time: the time of the forest loss event.
+        now: the current time.
+
+    Returns:
+        the prediction time, or None if the event is too recent to predict.
+    """
+    prediction_time = min(event_time + POST_EVENT_DURATION, now - IMAGERY_LAG)
+    if prediction_time < event_time + MIN_POST_EVENT_DURATION:
+        return None
+    return prediction_time
+
+
+def set_prediction_times(features: list[dict], now: datetime) -> list[dict]:
+    """Set oe_start_time and oe_end_time of each feature to its prediction time.
+
+    The input features have the event time in oe_start_time. Events that are too recent
+    to predict are dropped. The event time is restored from the input features after
+    the Studio job (see add_input_properties_to_output_features).
+
+    Args:
+        features: list of GeoJSON feature dicts (in WGS84).
+        now: the current time.
+
+    Returns:
+        a new list of feature dicts with the prediction times.
+    """
+    updated = []
+    for feat in features:
+        event_time = datetime.fromisoformat(feat["properties"]["oe_start_time"])
+        prediction_time = get_prediction_time(event_time, now)
+        if prediction_time is None:
+            continue
+        feat = copy.deepcopy(feat)
+        feat["properties"]["oe_start_time"] = prediction_time.isoformat()
+        feat["properties"]["oe_end_time"] = prediction_time.isoformat()
+        updated.append(feat)
+    return updated
+
+
 def start_studio_inference_job(
     client: StudioClient,
     job_name: str,
@@ -214,6 +269,13 @@ def start_driver_inference_job(
     # Simplify geometries to centroid points to avoid Studio failures due to
     # complex polygon geometries. The model only uses the centroid anyway.
     features = simplify_features_to_centroids(geojson_data["features"])
+
+    # Set the prediction time of each event, skipping events that are too recent.
+    num_events = len(features)
+    features = set_prediction_times(features, datetime.now(tz=UTC))
+    logger.info(
+        f"Skipped {num_events - len(features)} of {num_events} events that are too recent to predict"
+    )
 
     return start_studio_inference_job(
         client=client,
