@@ -53,7 +53,6 @@ History
     `ClassificationHead`/`ClassificationTask` replace the training head and task (see
     above), so the checkpoint loads strictly. 64x64 windows in the local UTM zone at
     10 m/pixel.
-  - `transpiled/` has what olmoearth_run transpiles the config into, for review.
   - Checkpoint: `gs://ai2-rslearn-projects-data/projects/20261205_forest_loss_driver_weekly/config.yaml_00/best.ckpt`
     (WEKA: `/weka/dfive-default/rslearn-eai/projects/20261205_forest_loss_driver_weekly/config.yaml_00/best.ckpt`).
   - Studio model `99f2fcf3-4fc3-4151-8a95-664d1a8d55d3` in the Forest Loss Driver
