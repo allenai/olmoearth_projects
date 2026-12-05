@@ -115,18 +115,12 @@ python -m olmoearth_projects.main projects.forest_loss_driver extract_alerts \
   --extract_alerts_args.out_fname='prediction_request_geometry.geojson'
 ```
 
-To run inference:
-
-```
-mv prediction_request_geometry.geojson olmoearth_run_data/forest_loss_driver/prediction_request_geometry.geojson
-mkdir -p ./checkpoints
-wget -O checkpoints/forest_loss_driver.ckpt https://huggingface.co/allenai/OlmoEarth-v1-FT-ForestLossDriver-Base/resolve/main/model.ckpt
-export NUM_WORKERS=32
-export WANDB_PROJECT=forest_loss_driver
-export WANDB_NAME=forest_loss_driver
-export WANDB_ENTITY=YOUR_WANDB_ENTITY
-python -m olmoearth_projects.main olmoearth_run olmoearth_run --config_path $PWD/olmoearth_run_data/forest_loss_driver/ --checkpoint_path $PWD/checkpoints/forest_loss_driver.ckpt --scratch_path project_data/forest_loss_driver/
-```
+The deployed model is a unified OlmoEarth config
+(`olmoearth_run_data/forest_loss_driver/olmoearth_config.yaml`) that runs in OlmoEarth
+Studio; the deploy pipeline submits the events to it (see
+`olmoearth_projects/projects/forest_loss_driver/deploy/`). Set `oe_start_time` on each
+event to the prediction time, which should be up to eight weeks after the event (see
+`get_prediction_time` in the deploy pipeline).
 
 ## Fine-tuning
 
