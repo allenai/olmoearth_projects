@@ -60,7 +60,7 @@ def make_tiles(workers: int, in_fname: str, gcs_ds_root: str) -> None:
     # them, but drop the probabilities and Level 1/2 nodes since they are only needed
     # on the per-event GeoJSON files). And rename oe_start_time to date which is used
     # for time filter in the web app. The polygons are also simplified here, since the
-    # event GeoJSONs keep the full (smoothed but not simplified) outline.
+    # event GeoJSONs keep the full pixel-edge outline.
     with UPath(in_fname).open() as f:
         fc = json.load(f)
 
