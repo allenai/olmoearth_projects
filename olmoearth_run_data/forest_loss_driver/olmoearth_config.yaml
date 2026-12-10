@@ -2,8 +2,10 @@
 #
 # The prediction time R is oe_start_time on each feature. The model inputs four 60-day
 # Sentinel-2 mosaics covering [R-296d, R-56d] followed by eight weekly mosaics covering
-# [R-56d, R], with the forest loss event somewhere in the weekly mosaics. Each window
-# can fall back to up to four older periods if some periods have no Sentinel-2 scenes.
+# [R-56d, R], with the forest loss event somewhere in the weekly mosaics. A 60-day
+# period with no Sentinel-2 scenes falls back to up to four older periods. Weeks with no
+# scenes are skipped rather than replaced by older weeks, so a window has one to eight
+# weekly mosaics.
 config_version: 0.15.0
 data:
   temporality:
@@ -19,7 +21,7 @@ data:
         name: repeating_interval
         num_periods: 8
         period_duration_days: 7
-        recovery_periods: 4
+        min_periods: 1
       offset_days: 0
   modalities:
     sentinel2_l2a:

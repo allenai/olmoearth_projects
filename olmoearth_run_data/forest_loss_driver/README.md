@@ -57,3 +57,19 @@ History
     (WEKA: `/weka/dfive-default/rslearn-eai/projects/20261205_forest_loss_driver_weekly/config.yaml_00/best.ckpt`).
   - Studio model `99f2fcf3-4fc3-4151-8a95-664d1a8d55d3` in the Forest Loss Driver
     Colombia 12 Demo project.
+- 2026-12-10: Replace the model with 20261209_forest_loss_driver_weekly/config.yaml_00
+  (best checkpoint) from rslearn_projects `data/forest_loss_driver/20261209_weekly/config.yaml`
+  (branch `favyen/20261208-forest-loss-weekly-v2`). Same architecture, classes, annotations,
+  labels and splits as the 2026-12-05 model, but trained without fallback weeks: weeks
+  with no Sentinel-2 scenes are skipped instead of being replaced by older weeks, so the
+  weekly mosaics always come from the eight weeks before R. Training samples come from
+  rslearn's `ChangeTimeSeriesSampler`. Val set accuracy with 1/2/4/8 weeks after the
+  event: 0.618/0.614/0.618/0.613.
+  - `olmoearth_config.yaml`: the weekly observation drops `recovery_periods: 4` and sets
+    `min_periods: 1`, so a window needs at least one weekly mosaic. The 60-day
+    observation is unchanged (it still falls back to up to four older periods).
+    `min_periods` needs olmoearth_monorepo #134, in production since release #146.
+  - Checkpoint: `gs://ai2-rslearn-projects-data/projects/20261209_forest_loss_driver_weekly/config.yaml_00/best.ckpt`
+    (WEKA: `/weka/dfive-default/rslearn-eai/projects/20261209_forest_loss_driver_weekly/config.yaml_00/best.ckpt`).
+  - Studio model `f5294073-236d-4aae-9e51-c174ce497b2f` in the Forest Loss Driver
+    Colombia 12 Demo project.
