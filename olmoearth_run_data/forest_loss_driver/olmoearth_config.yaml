@@ -1,0 +1,256 @@
+# Unified OlmoEarth config for the forest loss driver model (see README.md).
+#
+# The prediction time R is oe_start_time on each feature. The model inputs four 60-day
+# Sentinel-2 mosaics covering [R-296d, R-56d] followed by eight weekly mosaics covering
+# [R-56d, R], with the forest loss event somewhere in the weekly mosaics. A 60-day
+# period with no Sentinel-2 scenes falls back to up to four older periods. Weeks with no
+# scenes are skipped rather than replaced by older weeks, so a window has one to eight
+# weekly mosaics.
+config_version: 0.15.0
+data:
+  temporality:
+    name: framed_point_in_time
+    lookbehind_observations:
+    - observation:
+        name: repeating_interval
+        num_periods: 4
+        period_duration_days: 60
+        recovery_periods: 4
+      offset_days: 56
+    - observation:
+        name: repeating_interval
+        num_periods: 8
+        period_duration_days: 7
+        min_periods: 1
+      offset_days: 0
+  modalities:
+    sentinel2_l2a:
+      space_mode: mosaic
+      sort_by: cloud_cover
+  output:
+    data_type: vector
+    fields:
+    - name: driver
+      field_type: classification
+      allowed_values:
+      - value: 0
+        label: agriculture_small_scale
+        color:
+        - 124
+        - 252
+        - 0
+        - 255
+      - value: 1
+        label: agriculture_pasture
+        color:
+        - 154
+        - 205
+        - 50
+        - 255
+      - value: 2
+        label: agriculture_soybean
+        color:
+        - 0
+        - 128
+        - 0
+        - 255
+      - value: 3
+        label: agriculture_oil_palm
+        color:
+        - 0
+        - 100
+        - 0
+        - 255
+      - value: 4
+        label: agriculture_rice
+        color:
+        - 143
+        - 188
+        - 143
+        - 255
+      - value: 5
+        label: agriculture_other
+        color:
+        - 50
+        - 205
+        - 50
+        - 255
+      - value: 6
+        label: mining_terrace
+        color:
+        - 255
+        - 215
+        - 0
+        - 255
+      - value: 7
+        label: mining_riverine
+        color:
+        - 218
+        - 165
+        - 32
+        - 255
+      - value: 8
+        label: airstrip
+        color:
+        - 255
+        - 105
+        - 180
+        - 255
+      - value: 9
+        label: road
+        color:
+        - 255
+        - 140
+        - 0
+        - 255
+      - value: 10
+        label: infrastructure_other
+        color:
+        - 255
+        - 99
+        - 71
+        - 255
+      - value: 11
+        label: logging_road
+        color:
+        - 186
+        - 85
+        - 211
+        - 255
+      - value: 12
+        label: selective_logging
+        color:
+        - 128
+        - 0
+        - 128
+        - 255
+      - value: 13
+        label: burned_area
+        color:
+        - 220
+        - 20
+        - 60
+        - 255
+      - value: 14
+        label: human_other
+        color:
+        - 128
+        - 128
+        - 128
+        - 255
+      - value: 15
+        label: landslide
+        color:
+        - 139
+        - 69
+        - 19
+        - 255
+      - value: 16
+        label: blowdown
+        color:
+        - 245
+        - 222
+        - 179
+        - 255
+      - value: 17
+        label: river_dynamics
+        color:
+        - 0
+        - 255
+        - 255
+        - 255
+      - value: 18
+        label: flooding
+        color:
+        - 30
+        - 144
+        - 255
+        - 255
+      - value: 19
+        label: natural_other
+        color:
+        - 210
+        - 180
+        - 140
+        - 255
+      - value: 20
+        label: no_change
+        color:
+        - 255
+        - 255
+        - 255
+        - 0
+      - value: 21
+        label: already_altered
+        color:
+        - 211
+        - 211
+        - 211
+        - 0
+model:
+  encoder:
+    name: olmoearth
+    patch_size: 4
+    output: patch_tokens
+    use_legacy_timestamps: false
+    token_pooling: false
+    source:
+      name: huggingface
+      model_id: OLMOEARTH_V1_2_BASE
+  tasks:
+    driver:
+      name: manual
+      decoder_layers:
+      - class_path: rslearn.models.attention_pooling.SimpleAttentionPool
+        init_args:
+          in_dim: 768
+      - class_path: rslearn.models.pooling_decoder.PoolingDecoder
+        init_args:
+          in_channels: 768
+          out_channels: 22
+          num_conv_layers: 1
+          num_fc_layers: 2
+      - class_path: rslearn.train.tasks.classification.ClassificationHead
+      task:
+        class_path: rslearn.train.tasks.classification.ClassificationTask
+        init_args:
+          classes:
+          - agriculture_small_scale
+          - agriculture_pasture
+          - agriculture_soybean
+          - agriculture_oil_palm
+          - agriculture_rice
+          - agriculture_other
+          - mining_terrace
+          - mining_riverine
+          - airstrip
+          - road
+          - infrastructure_other
+          - logging_road
+          - selective_logging
+          - burned_area
+          - human_other
+          - landslide
+          - blowdown
+          - river_dynamics
+          - flooding
+          - natural_other
+          - no_change
+          - already_altered
+          prob_property: probs
+          property_name: driver
+input_preprocessing:
+  default:
+    input_size: 64
+    input_mode: all_tiles
+    transforms: []
+prediction_requests:
+  partitioners:
+    request_to_partitions:
+      name: noop
+    partition_to_windows:
+      name: fixed_window
+      window_sizing:
+        name: match_input_size
+  postprocessors:
+    additional_steps: []
