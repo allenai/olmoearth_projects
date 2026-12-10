@@ -31,44 +31,31 @@ History
     every recent event does.
   - The monoculture model is no longer run by the deploy pipeline; events from earlier
     runs keep their `monoculture_category`.
-- 2026-12-05: Replace the model with 20261205_forest_loss_driver_weekly/config.yaml_00
-  (best checkpoint) from rslearn_projects `data/forest_loss_driver/20261205_weekly/config.yaml`
-  (branch `favyen/20261205-forest-loss-weekly`), trained on the same annotations, labels
+- 2026-12-10: Replace the model with 20261209_forest_loss_driver_weekly/config.yaml_00
+  (best checkpoint) from rslearn_projects `data/forest_loss_driver/20261209_weekly/config.yaml`
+  (branch `favyen/20261208-forest-loss-weekly-v2`), trained on the same annotations, labels
   and splits as the hierarchy model. It inputs four 60-day Sentinel-2 mosaics followed
-  by eight weekly mosaics, so an event can be predicted with however many weeks of
+  by up to eight weekly mosaics, so an event can be predicted with however many weeks of
   images there are after it (up to eight), instead of needing images up to six months
-  after it. Val set accuracy with 1/2/4/8 weeks after the event: 0.629/0.632/0.646/0.627
-  (the hierarchy model gets 0.627 on the same 622 windows with its 4 + 4 images).
+  after it. Training samples come from rslearn's `ChangeTimeSeriesSampler`. Val set
+  accuracy (702 events) with 1/2/4/8 weeks after the event: 0.618/0.614/0.618/0.613.
   - `olmoearth_config.yaml` is a unified config (Studio no longer runs legacy configs,
     so `dataset.json`, `model.yaml` and `olmoearth_run.yaml` are removed). The
     prediction time R is `oe_start_time` on each feature: the 60-day mosaics cover
-    [R-296d, R-56d] and the weekly mosaics [R-56d, R], least cloudy first, and each
-    window can fall back to up to four older periods when a period has no scenes.
-    There is no window after R, so Studio accepts requests as long as R is not in the
-    future. The deploy pipeline sets R to eight weeks after the event, or one day
-    before now for recent events (events from the last two days are left for the next
-    run), and restores the event time afterwards.
+    [R-296d, R-56d] and the weekly mosaics [R-56d, R], least cloudy first. A 60-day
+    period with no scenes falls back to up to four older periods
+    (`recovery_periods: 4`). Weeks with no scenes are skipped rather than replaced by
+    older weeks (`min_periods: 1`, which needs olmoearth_monorepo #134, in production
+    since release #146), so a window has one to eight weekly mosaics, all from the eight
+    weeks before R. There is no window after R, so Studio accepts requests as long as R
+    is not in the future. The deploy pipeline sets R to eight weeks after the event, or
+    one day before now for recent events (events from the last two days are left for
+    the next run), and restores the event time afterwards.
   - The model is OlmoEarth-v1.2-Base with real timestamps and a token per timestep,
     attention pooling over the timesteps, and the same pooling decoder as before.
     `ClassificationHead`/`ClassificationTask` replace the training head and task (see
     above), so the checkpoint loads strictly. 64x64 windows in the local UTM zone at
     10 m/pixel.
-  - Checkpoint: `gs://ai2-rslearn-projects-data/projects/20261205_forest_loss_driver_weekly/config.yaml_00/best.ckpt`
-    (WEKA: `/weka/dfive-default/rslearn-eai/projects/20261205_forest_loss_driver_weekly/config.yaml_00/best.ckpt`).
-  - Studio model `99f2fcf3-4fc3-4151-8a95-664d1a8d55d3` in the Forest Loss Driver
-    Colombia 12 Demo project.
-- 2026-12-10: Replace the model with 20261209_forest_loss_driver_weekly/config.yaml_00
-  (best checkpoint) from rslearn_projects `data/forest_loss_driver/20261209_weekly/config.yaml`
-  (branch `favyen/20261208-forest-loss-weekly-v2`). Same architecture, classes, annotations,
-  labels and splits as the 2026-12-05 model, but trained without fallback weeks: weeks
-  with no Sentinel-2 scenes are skipped instead of being replaced by older weeks, so the
-  weekly mosaics always come from the eight weeks before R. Training samples come from
-  rslearn's `ChangeTimeSeriesSampler`. Val set accuracy with 1/2/4/8 weeks after the
-  event: 0.618/0.614/0.618/0.613.
-  - `olmoearth_config.yaml`: the weekly observation drops `recovery_periods: 4` and sets
-    `min_periods: 1`, so a window needs at least one weekly mosaic. The 60-day
-    observation is unchanged (it still falls back to up to four older periods).
-    `min_periods` needs olmoearth_monorepo #134, in production since release #146.
   - Checkpoint: `gs://ai2-rslearn-projects-data/projects/20261209_forest_loss_driver_weekly/config.yaml_00/best.ckpt`
     (WEKA: `/weka/dfive-default/rslearn-eai/projects/20261209_forest_loss_driver_weekly/config.yaml_00/best.ckpt`).
   - Studio model `f5294073-236d-4aae-9e51-c174ce497b2f` in the Forest Loss Driver
