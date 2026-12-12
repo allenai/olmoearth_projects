@@ -246,8 +246,14 @@ input_preprocessing:
     transforms: []
 prediction_requests:
   partitioners:
+    # Split the events into chunks so the partitions are processed in parallel (a
+    # weekly run has ~500K events). There is no named chunk partitioner, so use the
+    # escape hatch.
     request_to_partitions:
-      name: noop
+      name: manual
+      class_path: olmoearth_run.runner.tools.partitioners.chunk_partitioner.ChunkPartitioner
+      init_args:
+        num_geometries_per_partition: 5000
     partition_to_windows:
       name: fixed_window
       window_sizing:

@@ -58,5 +58,9 @@ History
     10 m/pixel.
   - Checkpoint: `gs://ai2-rslearn-projects-data/projects/20261209_forest_loss_driver_weekly/config.yaml_00/best.ckpt`
     (WEKA: `/weka/dfive-default/rslearn-eai/projects/20261209_forest_loss_driver_weekly/config.yaml_00/best.ckpt`).
-  - Studio model `f5294073-236d-4aae-9e51-c174ce497b2f` in the Forest Loss Driver
-    Colombia 12 Demo project.
+  - Studio model `d750e4f9-7446-474d-8930-d76f9af4ad33` in the Forest Loss Driver
+    Colombia 12 Demo project (registered 2026-12-12). It replaces `f5294073`, whose
+    config had a `noop` request partitioner, so a whole weekly run was one partition
+    on one worker. The config now chunks the events into partitions of 5,000 like the
+    legacy config did, using the escape hatch since there is no named chunk
+    partitioner.

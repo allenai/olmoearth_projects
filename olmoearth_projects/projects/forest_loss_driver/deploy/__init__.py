@@ -42,7 +42,7 @@ PROJECT_ID = (
 )
 # The forest loss driver model, which classifies the driver of each forest loss event
 # into the leaves of the label hierarchy (see olmoearth_run_data/forest_loss_driver/).
-MODEL_ID = "f5294073-236d-4aae-9e51-c174ce497b2f"
+MODEL_ID = "d750e4f9-7446-474d-8930-d76f9af4ad33"
 
 # The model inputs Sentinel-2 images up to the prediction time, which is oe_start_time
 # on the features we submit to Studio: eight weekly mosaics ending at the prediction
